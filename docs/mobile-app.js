@@ -162,7 +162,30 @@
     if (state.todayDow < 0 || state.todayDow > 4) return [];
     const days = (state.scheduleSnapshot && state.scheduleSnapshot.days) || {};
     const dayObj = days[state.todayDow] || {};
-    return Array.isArray(dayObj[pIdx]) ? dayObj[pIdx] : [];
+    const rawList = Array.isArray(dayObj[pIdx]) ? dayObj[pIdx] : [];
+    const allowedSecIds = (state.deputy && Array.isArray(state.deputy.sectionIds)) ? state.deputy.sectionIds.filter(Boolean) : [];
+    if (allowedSecIds.length === 0) return rawList;
+
+    const allowedSet = new Set(allowedSecIds);
+    const out = [];
+    rawList.forEach(item => {
+      if (!item) return;
+      if (Array.isArray(item.lessons) && item.lessons.length > 0) {
+        const matched = item.lessons.filter(l => l && allowedSet.has(l.sectionId));
+        if (matched.length > 0) {
+          out.push({
+            ...item,
+            sectionLabel: Array.from(new Set(matched.map(l => l.sectionLabel).filter(Boolean))).join(' / '),
+            subjectName: Array.from(new Set(matched.map(l => l.subjectName).filter(Boolean))).join('، ')
+          });
+        }
+      } else if (Array.isArray(item.sectionIds) && item.sectionIds.some(id => allowedSet.has(id))) {
+        out.push(item);
+      } else if (item.sectionId && allowedSet.has(item.sectionId)) {
+        out.push(item);
+      }
+    });
+    return out;
   }
 
   function buildPedagogicalMessage(item, rec) {
@@ -170,7 +193,8 @@
     const schoolName = (state.schoolMeta && state.schoolMeta.schoolName) || 'إدارة المدرسة';
     const periodName = PERIOD_NAMES[state.selectedPeriod] || `الحصة ${state.selectedPeriod + 1}`;
     const dateLabel = formatArabicToday(state.todayDate, state.todayDow);
-    const delayTxt = Number(rec && rec.delayMinutes) > 0 ? ` (لمدة ${rec.delayMinutes} دقيقة)` : '';
+    const mins = Number(rec && rec.delayMinutes) || 0;
+    const delayTxt = mins > 0 ? ` بمقدار (${mins} دقيقة)` : '';
     const title = fem ? 'الأستاذة الفاضلة' : 'الأستاذ الفاضل';
     const students = fem ? 'بناتنا الطالبات' : 'أبنائنا الطلاب';
 
@@ -214,10 +238,14 @@
 
   function renderApp() {
     const fem = isFemale();
+    const assignedCnt = (state.deputy && Array.isArray(state.deputy.sectionIds)) ? state.deputy.sectionIds.filter(Boolean).length : 0;
     document.getElementById('hdr-school').textContent = (state.schoolMeta && state.schoolMeta.schoolName) || 'المدرسة';
-    document.getElementById('hdr-deputy').textContent = state.deputy ? `${state.deputy.name} — ${state.deputy.title || ''}` : '';
+    document.getElementById('hdr-deputy').textContent = state.deputy
+      ? `${state.deputy.name} — ${state.deputy.title || ''}${assignedCnt > 0 ? ` (${assignedCnt} فصول مخصصة)` : ''}`
+      : '';
     document.getElementById('hdr-today-label').textContent = '📆 ' + formatArabicToday(state.todayDate, state.todayDow);
-    document.getElementById('btn-mark-rest').textContent = `✅ تحضير الباقين (${statusLabel('present')})`;
+    const btnAll = document.getElementById('btn-mark-all');
+    if (btnAll) btnAll.textContent = `✅ تحضير الجميع (${statusLabel('present')})`;
 
     const pillsEl = document.getElementById('period-pills');
     const statsEl = document.getElementById('stats-strip');
@@ -317,7 +345,7 @@
 
           ${rec ? `
             <div class="tc-extra">
-              ${st === 'late' ? `<input type="number" min="1" max="90" value="${Number(rec.delayMinutes) || 10}" style="width:74px;text-align:center;" onchange="window.JDAWL_MOBILE.updateDetail('${item.teacherId}','delayMinutes',this.value)" placeholder="دقائق"> <span style="font-size:0.74rem;font-weight:800;color:#92400e;">دقيقة</span>` : ''}
+              ${st === 'late' ? `<input type="number" min="1" max="90" value="${Number(rec.delayMinutes) > 0 ? Number(rec.delayMinutes) : ''}" style="width:92px;text-align:center;" onchange="window.JDAWL_MOBILE.updateDetail('${item.teacherId}','delayMinutes',this.value)" placeholder="دقائق (اختياري)">` : ''}
               <input type="text" value="${esc(rec.note || '')}" style="flex:1;min-width:130px;" placeholder="ملاحظة اختيارية..." onchange="window.JDAWL_MOBILE.updateDetail('${item.teacherId}','note',this.value)">
             </div>
           ` : ''}
@@ -342,7 +370,7 @@
       sectionLabel: item.sectionLabel || '',
       subjectName: item.subjectName || '',
       status,
-      delayMinutes: status === 'late' ? (Number(ex.delayMinutes) || 10) : 0,
+      delayMinutes: status === 'late' ? (Number(ex.delayMinutes) > 0 ? Number(ex.delayMinutes) : 0) : 0,
       note: ex.note || ''
     };
 
@@ -388,14 +416,13 @@
     } catch (e) {}
   }
 
-  async function markRemainingPresent() {
+  async function markAllPresent() {
     const scheduled = getTeachersForPeriod(state.selectedPeriod);
-    const toMark = scheduled.filter(t => !state.attendanceMap[makeAttId(state.selectedPeriod, t.teacherId)]);
-    if (toMark.length === 0) {
-      toast('تم تحضير جميع المعلمين في هذه الحصة مسبقاً ✓');
+    if (scheduled.length === 0) {
+      toast('لا يوجد معلمون في هذه الحصة');
       return;
     }
-    const payload = toMark.map(item => ({
+    const payload = scheduled.map(item => ({
       attDate: state.todayDate,
       period: state.selectedPeriod,
       teacherId: item.teacherId,
@@ -421,10 +448,43 @@
         res.attendanceToday.forEach(r => { if (r && r.id) aMap[r.id] = r; });
         state.attendanceMap = aMap;
         renderApp();
-        toast(`✅ تم تحضير (${payload.length}) ${statusLabel('present')} ومزامنتها فوراً`);
+        toast(`✅ تم تحضير الجميع (${payload.length}) بحالة «${statusLabel('present')}»`);
       }
     } catch (err) {
       toast('❌ تعذر المزامنة: ' + (err.message || err));
+    }
+  }
+
+  async function cancelPeriodAttendance() {
+    const scheduled = getTeachersForPeriod(state.selectedPeriod);
+    const markedTeachers = scheduled.filter(t => !!state.attendanceMap[makeAttId(state.selectedPeriod, t.teacherId)]);
+    if (markedTeachers.length === 0) {
+      toast('لا يوجد تحضير مسجل في هذه الحصة لإلغائه');
+      return;
+    }
+    if (!confirm(`هل تريد إلغاء تحضير الحصة (${PERIOD_NAMES[state.selectedPeriod] || (state.selectedPeriod + 1)}) لعدد (${markedTeachers.length})؟`)) return;
+    const tIds = scheduled.map(t => t.teacherId);
+    tIds.forEach(tid => { delete state.attendanceMap[makeAttId(state.selectedPeriod, tid)]; });
+    renderApp();
+
+    try {
+      const res = await callRpc('jdw_deputy_clear_period', {
+        p_school_code: state.schoolCode,
+        p_pin: state.pin,
+        p_period: state.selectedPeriod,
+        p_teacher_ids: tIds
+      });
+      if (res && res.ok && Array.isArray(res.attendanceToday)) {
+        const aMap = {};
+        res.attendanceToday.forEach(r => { if (r && r.id) aMap[r.id] = r; });
+        state.attendanceMap = aMap;
+        renderApp();
+        toast('↩️ تم إلغاء تحضير هذه الحصة بنجاح');
+      } else if (res && res.error) {
+        toast('⚠️ ' + res.error);
+      }
+    } catch (err) {
+      toast('⚠️ لتفعيل الإلغاء على السحابة حدّث كود SQL من الجهاز الرئيسي: ' + (err.message || err));
     }
   }
 
@@ -604,7 +664,9 @@
     onSearch,
     mark,
     updateDetail,
-    markRemainingPresent,
+    markAllPresent,
+    markRemainingPresent: markAllPresent,
+    cancelPeriodAttendance,
     requestWa
   };
 

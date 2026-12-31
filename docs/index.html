@@ -251,7 +251,8 @@
 
       <div class="quick-bar">
         <input type="text" id="search-box" class="search-input" placeholder="🔍 بحث باسم المعلم أو الفصل..." oninput="window.JDAWL_MOBILE.onSearch(this.value)">
-        <button type="button" id="btn-mark-rest" class="btn-quick" onclick="window.JDAWL_MOBILE.markRemainingPresent()">✅ تحضير الباقين حاضراً</button>
+        <button type="button" id="btn-mark-all" class="btn-quick" onclick="window.JDAWL_MOBILE.markAllPresent()">✅ تحضير الجميع (حاضر)</button>
+        <button type="button" id="btn-cancel-period" class="btn-quick" style="background:#dc2626;" onclick="window.JDAWL_MOBILE.cancelPeriodAttendance()">↩️ إلغاء التحضير</button>
       </div>
 
       <div id="teachers-list"></div>
