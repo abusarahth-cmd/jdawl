@@ -92,10 +92,12 @@
     const dayName = DAY_NAMES[dow] || '';
     if (!isoDate) return dayName;
     try {
+      const offset = Number((state.schoolMeta && state.schoolMeta.hijriOffset) || 0) || 0;
       const d = new Date(`${isoDate}T12:00:00`);
+      const shifted = new Date(d.getTime() + offset * 86400000);
       const hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
         day: 'numeric', month: 'long', year: 'numeric'
-      }).format(d);
+      }).format(shifted);
       return `${dayName} — ${hijri} (${isoDate})`;
     } catch (e) {
       return `${dayName} (${isoDate})`;
