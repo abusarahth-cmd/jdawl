@@ -1,6 +1,6 @@
 {
   "program": "jdawl",
-  "updatedAt": "2026-12-31T04:15:24.546Z",
+  "updatedAt": "2026-12-31T04:16:14.558Z",
   "activated": [],
   "devices": {
     "JDL-643065DB": {
@@ -12,6 +12,16 @@
       "extendMode": "online",
       "note": "عميل برنامج الجدول المدرسي",
       "updatedAt": "2026-12-31T04:15:24.546Z"
+    },
+    "JDL-6430-65DB": {
+      "status": "extend",
+      "days": 5,
+      "extendId": "ext_1798690575083",
+      "extendedBefore": true,
+      "extendedAt": "2026-12-31T04:16:14.558Z",
+      "extendMode": "online",
+      "note": "عميل برنامج الجدول المدرسي",
+      "updatedAt": "2026-12-31T04:16:14.558Z"
     }
   }
 }
