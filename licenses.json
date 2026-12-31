@@ -1,6 +1,6 @@
 {
   "program": "jdawl",
-  "updatedAt": "2026-12-31T12:13:14.363Z",
+  "updatedAt": "2026-12-31T20:08:37.692Z",
   "activated": [],
   "devices": {
     "JDL-6430-65DB": {
@@ -12,6 +12,16 @@
       "extendMode": "online",
       "note": "جهاز المدرسة",
       "updatedAt": "2026-12-31T12:13:05.088Z"
+    },
+    "JDL-5159-EC60": {
+      "status": "extend",
+      "days": 5,
+      "extendId": "ext_1798747718322",
+      "extendedBefore": true,
+      "extendedAt": "2026-12-31T20:08:37.692Z",
+      "extendMode": "online",
+      "note": "جهاز البيت الجدول قديم",
+      "updatedAt": "2026-12-31T20:08:37.692Z"
     }
   }
 }
