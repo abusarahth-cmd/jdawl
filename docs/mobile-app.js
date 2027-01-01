@@ -193,8 +193,13 @@
       if (Array.isArray(item.lessons) && item.lessons.length > 0) {
         const matched = item.lessons.filter(l => l && allowedSet.has(l.sectionId));
         if (matched.length > 0) {
+          const stbLesson = matched.find(l => l && l.isStandby) || null;
           out.push({
             ...item,
+            isStandby: Boolean(stbLesson || item.isStandby),
+            standbyRank: (stbLesson && Number(stbLesson.standbyRank)) || Number(item.standbyRank) || 0,
+            standbyLabel: (stbLesson && stbLesson.standbyLabel) || item.standbyLabel || '',
+            absentTeacherName: (stbLesson && stbLesson.absentTeacherName) || item.absentTeacherName || '',
             sectionLabel: Array.from(new Set(matched.map(l => l.sectionLabel).filter(Boolean))).join(' / '),
             subjectName: Array.from(new Set(matched.map(l => l.subjectName).filter(Boolean))).join('، ')
           });
@@ -232,7 +237,22 @@
         .replace(/\{الدقائق\}/g, delayTxt);
     }
 
+    const isStandby = Boolean((item && item.isStandby) || (rec && (rec.isStandby || String(rec.note || '').includes('حصة الانتظار'))));
+    const standbyDesc = (item && item.standbyLabel) ? ` (${item.standbyLabel})` : '';
+
     if (rec && rec.status === 'absent') {
+      if (isStandby) {
+        return (
+          `السلام عليكم ورحمة الله وبركاته\n` +
+          `${title} / ${item.teacherName}\n` +
+          `نرجو أن تكونوا بخير وعافية، ونُقدّر تعاونكم الدائم ومشاركتكم الفاعلة في دعم انتظام العملية التعليمية لـ${students}.\n\n` +
+          `نودّ إحاطتكم الكريمة بأنه قد تبيّن عدم حضوركم لـ*حصة الانتظار*${standbyDesc} في الحصة *${periodName}*` +
+          (item.sectionLabel ? ` (الفصل: *${item.sectionLabel}*` + (item.absentTeacherName ? ` — بديلاً عن: *${item.absentTeacherName}*` : '') + `)` : '') +
+          ` وذلك ليوم ${dateLabel}.\n\n` +
+          `نأمل التكرم بالتواصل مع إدارة المدرسة لتوضيح الظروف، شاكرين لكم تعاونكم وحرصكم على مصلحة ${students}.\n` +
+          `مع خالص التقدير والاحترام،\n${schoolName}`
+        );
+      }
       return (
         `السلام عليكم ورحمة الله وبركاته\n` +
         `${title} / ${item.teacherName}\n` +
@@ -242,6 +262,18 @@
         ` وذلك ليوم ${dateLabel}.\n\n` +
         `نأمل التكرم بمراجعة إدارة المدرسة لتوضيح الظروف أو استكمال اللازم، سائلين الله لكم دوام التوفيق والسداد.\n` +
         `مع خالص التقدير والاحترام،\n${schoolName}`
+      );
+    }
+    if (isStandby) {
+      return (
+        `السلام عليكم ورحمة الله وبركاته\n` +
+        `${title} / ${item.teacherName}\n` +
+        `نُقدّر جهودكم المباركة وتعاونكم المستمر في خدمة ${students}.\n\n` +
+        `نودّ لفت عنايتكم الكريمة إلى رصد تأخّر عن حضور *حصة الانتظار*${standbyDesc} في الحصة *${periodName}*${delayTxt}` +
+        (item.sectionLabel ? ` (الفصل: *${item.sectionLabel}*` + (item.absentTeacherName ? ` — بديلاً عن: *${item.absentTeacherName}*` : '') + `)` : '') +
+        ` وذلك ليوم ${dateLabel}.\n\n` +
+        `وكلّنا ثقة بحرصكم المعهود على انتظام سير الحصص واستثمار وقت ${students} على الوجه الأمثل.\n` +
+        `شاكرين لكم كريم تعاونكم وتفهمكم، وبارك الله في جهودكم.\n${schoolName}`
       );
     }
     return (
@@ -346,19 +378,26 @@
         }
       }
 
+      const isStb = Boolean(item.isStandby);
+      const badgeText = !st
+        ? 'لم يُحضّر'
+        : (st === 'absent' && isStb ? (fem ? 'لم تحضر حصة الانتظار' : 'لم يحضر حصة الانتظار') : statusLabel(st));
+      const absBtnLabel = isStb ? (fem ? 'لم تحضر الانتظار' : 'لم يحضر الانتظار') : statusLabel('absent');
+
       return `
-        <div class="teacher-card ${st ? 'st-' + st : ''}">
+        <div class="teacher-card ${st ? 'st-' + st : ''}" ${isStb && !st ? 'style="border-color:#f59e0b;background:#fffbeb;"' : ''}>
           <div class="tc-head">
             <div>
               <div class="tc-name">${esc(item.teacherName)}</div>
+              ${isStb ? `<div style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:99px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:.7rem;font-weight:900;">🕒 ${esc(item.standbyLabel || (fem ? 'معلمة انتظار' : 'معلم انتظار'))}${item.absentTeacherName ? ` — بديل عن: ${esc(item.absentTeacherName)}` : ''}</div>` : ''}
               <div class="tc-meta">🏫 ${esc(item.sectionLabel || '---')} ${item.subjectName ? `• 📚 ${esc(item.subjectName)}` : ''}</div>
             </div>
-            <span class="tc-badge">${st ? statusLabel(st) : 'لم يُحضّر'}</span>
+            <span class="tc-badge">${esc(badgeText)}</span>
           </div>
 
           <div class="status-grid">
             <button type="button" class="st-btn ${st === 'present' ? 'active-present' : ''}" onclick="window.JDAWL_MOBILE.mark('${item.teacherId}','present')">✅ ${statusLabel('present')}</button>
-            <button type="button" class="st-btn ${st === 'absent' ? 'active-absent' : ''}" onclick="window.JDAWL_MOBILE.mark('${item.teacherId}','absent')">❌ ${statusLabel('absent')}</button>
+            <button type="button" class="st-btn ${st === 'absent' ? 'active-absent' : ''}" onclick="window.JDAWL_MOBILE.mark('${item.teacherId}','absent')">❌ ${absBtnLabel}</button>
             <button type="button" class="st-btn ${st === 'late' ? 'active-late' : ''}" onclick="window.JDAWL_MOBILE.mark('${item.teacherId}','late')">⏰ ${statusLabel('late')}</button>
             <button type="button" class="st-btn ${st === 'excused' ? 'active-excused' : ''}" onclick="window.JDAWL_MOBILE.mark('${item.teacherId}','excused')">📝 ${statusLabel('excused')}</button>
           </div>
@@ -381,6 +420,16 @@
     if (!item) return;
     const id = makeAttId(state.selectedPeriod, teacherId);
     const ex = state.attendanceMap[id] || {};
+    const fem = isFemale();
+    const isStb = Boolean(item.isStandby);
+    const autoAbsNote = fem ? 'لم تحضر حصة الانتظار' : 'لم يحضر حصة الانتظار';
+    const autoLateNote = fem ? 'تأخرت عن حصة الانتظار' : 'تأخر عن حصة الانتظار';
+    let noteVal = ex.note || '';
+    if (isStb) {
+      if (status === 'absent' && (!noteVal.trim() || noteVal.trim() === autoLateNote)) noteVal = autoAbsNote;
+      else if (status === 'late' && (!noteVal.trim() || noteVal.trim() === autoAbsNote)) noteVal = autoLateNote;
+      else if ((status === 'present' || status === 'excused') && (noteVal.trim() === autoAbsNote || noteVal.trim() === autoLateNote)) noteVal = '';
+    }
     const record = {
       attDate: state.todayDate,
       period: state.selectedPeriod,
@@ -389,9 +438,13 @@
       teacherPhone: item.teacherPhone || '',
       sectionLabel: item.sectionLabel || '',
       subjectName: item.subjectName || '',
+      isStandby: isStb,
+      standbyRank: Number(item.standbyRank) || 0,
+      standbyLabel: item.standbyLabel || '',
+      absentTeacherName: item.absentTeacherName || '',
       status,
       delayMinutes: status === 'late' ? (Number(ex.delayMinutes) > 0 ? Number(ex.delayMinutes) : 0) : 0,
-      note: ex.note || ''
+      note: noteVal
     };
 
     // تحديث فوري على الشاشة قبل الاستجابة لسرعة فائقة
@@ -412,7 +465,8 @@
         state.attendanceMap = buildAttendanceMap(res.attendanceToday);
         renderApp();
       }
-      toast(`✅ تم تسجيل (${item.teacherName}): ${statusLabel(status)}`);
+      const doneLbl = (status === 'absent' && isStb) ? autoAbsNote : statusLabel(status);
+      toast(`✅ تم تسجيل (${item.teacherName}): ${doneLbl}`);
     } catch (err) {
       toast('❌ تعذر الحفظ في السحابة: ' + (err.message || err));
     }
