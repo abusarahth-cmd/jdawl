@@ -168,6 +168,19 @@
     return [];
   }
 
+  function getTodayHoliday() {
+    if (!state.todayDate) return null;
+    const list = (state.schoolMeta && Array.isArray(state.schoolMeta.schoolHolidays) && state.schoolMeta.schoolHolidays.length > 0)
+      ? state.schoolMeta.schoolHolidays
+      : ((state.scheduleSnapshot && Array.isArray(state.scheduleSnapshot.schoolHolidays)) ? state.scheduleSnapshot.schoolHolidays : []);
+    for (const h of list) {
+      if (!h || !h.startDate) continue;
+      const endD = h.endDate || h.startDate;
+      if (state.todayDate >= h.startDate && state.todayDate <= endD) return h;
+    }
+    return null;
+  }
+
   function makeAttId(period, teacherId) {
     return `${state.todayDate}__${period}__${teacherId}`;
   }
@@ -302,8 +315,30 @@
     const pillsEl = document.getElementById('period-pills');
     const statsEl = document.getElementById('stats-strip');
     const listEl = document.getElementById('teachers-list');
+    const periodCardEl = document.getElementById('period-card');
+    const quickBarEl = document.getElementById('quick-bar');
+    const todayHoliday = getTodayHoliday();
+
+    if (todayHoliday) {
+      if (periodCardEl) periodCardEl.classList.add('hidden');
+      if (quickBarEl) quickBarEl.classList.add('hidden');
+      pillsEl.innerHTML = '';
+      statsEl.innerHTML = '';
+      const hEnd = todayHoliday.endDate && todayHoliday.endDate > todayHoliday.startDate
+        ? `${todayHoliday.startDate} ← ${todayHoliday.endDate}`
+        : todayHoliday.startDate;
+      listEl.innerHTML = `<div class="card" style="text-align:center;padding:2rem 1rem;border:2px solid #fcd34d;background:#fffbeb;">
+        <div style="font-size:2.6rem;margin-bottom:0.5rem;">🌴</div>
+        <h3 style="margin:0 0 0.35rem;font-size:1.05rem;font-weight:900;color:#92400e;">اليوم إجازة رسمية: «${esc(todayHoliday.label || 'إجازة مدرسية')}»</h3>
+        <div style="display:inline-block;margin:0.25rem 0 0.55rem;padding:0.25rem 0.7rem;border-radius:999px;background:#fff;border:1px solid #fcd34d;font-family:monospace;font-size:0.8rem;font-weight:800;color:#78350f;">${esc(hEnd)}</div>
+        <p style="margin:0;color:#78350f;font-size:0.85rem;font-weight:700;">تم تسجيل هذا اليوم كإجازة من إدارة المدرسة — لا يوجد تحضير ${fem ? 'للمعلمات' : 'للمعلمين'} اليوم.</p>
+      </div>`;
+      return;
+    }
 
     if (state.todayDow < 0 || state.todayDow > 4) {
+      if (periodCardEl) periodCardEl.classList.add('hidden');
+      if (quickBarEl) quickBarEl.classList.add('hidden');
       pillsEl.innerHTML = '';
       statsEl.innerHTML = '';
       listEl.innerHTML = `<div class="card" style="text-align:center;padding:2rem 1rem;">
@@ -313,6 +348,9 @@
       </div>`;
       return;
     }
+
+    if (periodCardEl) periodCardEl.classList.remove('hidden');
+    if (quickBarEl) quickBarEl.classList.remove('hidden');
 
     const maxP = getMaxPeriodsToday();
     if (state.selectedPeriod >= maxP) state.selectedPeriod = 0;
@@ -416,6 +454,10 @@
   }
 
   async function mark(teacherId, status) {
+    if (getTodayHoliday() || state.todayDow < 0 || state.todayDow > 4) {
+      toast('🌴 اليوم إجازة — لا يوجد تحضير اليوم');
+      return;
+    }
     const item = getTeachersForPeriod(state.selectedPeriod).find(t => t.teacherId === teacherId);
     if (!item) return;
     const id = makeAttId(state.selectedPeriod, teacherId);
@@ -489,6 +531,10 @@
   }
 
   async function markAllPresent() {
+    if (getTodayHoliday() || state.todayDow < 0 || state.todayDow > 4) {
+      toast('🌴 اليوم إجازة — لا يوجد تحضير اليوم');
+      return;
+    }
     const scheduled = getTeachersForPeriod(state.selectedPeriod);
     if (scheduled.length === 0) {
       toast('لا يوجد معلمون في هذه الحصة');
@@ -526,6 +572,10 @@
   }
 
   async function cancelPeriodAttendance() {
+    if (getTodayHoliday() || state.todayDow < 0 || state.todayDow > 4) {
+      toast('🌴 اليوم إجازة — لا يوجد تحضير اليوم');
+      return;
+    }
     const scheduled = getTeachersForPeriod(state.selectedPeriod);
     const markedTeachers = scheduled.filter(t => !!state.attendanceMap[makeAttId(state.selectedPeriod, t.teacherId)]);
     if (markedTeachers.length === 0) {
